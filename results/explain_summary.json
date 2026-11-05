@@ -1,0 +1,66 @@
+{
+  "fm_hparams": {
+    "k": 2,
+    "wd_lin": 0.1,
+    "wd_v": 10.0
+  },
+  "ebm_top_interactions": {
+    "MonthlyIncome & PercentSalaryHike": 0.0908,
+    "DailyRate & MonthlyRate": 0.0664,
+    "DailyRate & JobInvolvement": 0.0621,
+    "HourlyRate & WorkLifeBalance": 0.0595,
+    "JobSatisfaction & YearsSinceLastPromotion": 0.0511,
+    "MonthlyIncome & TotalWorkingYears": 0.0494,
+    "MonthlyRate & YearsSinceLastPromotion": 0.0471,
+    "JobSatisfaction & YearsInCurrentRole": 0.0429
+  },
+  "ebm_n_terms": 40,
+  "local": {
+    "highest-risk": {
+      "row": 463,
+      "p": 0.9768579186989415,
+      "y": 1
+    },
+    "lowest-risk": {
+      "row": 105,
+      "p": 0.0004242659727035735,
+      "y": 0
+    }
+  },
+  "top5_selection_freq": {
+    "EBM": {
+      "OverTime": 1.0,
+      "JobRole": 1.0,
+      "NumCompaniesWorked": 0.6,
+      "MonthlyIncome": 0.5,
+      "Age": 0.4,
+      "TotalWorkingYears": 0.3,
+      "EnvironmentSatisfaction": 0.3,
+      "YearsInCurrentRole": 0.2,
+      "StockOptionLevel": 0.2,
+      "YearsWithCurrManager": 0.1,
+      "YearsAtCompany": 0.1,
+      "DistanceFromHome": 0.1,
+      "DailyRate": 0.1,
+      "YearsSinceLastPromotion": 0.1
+    },
+    "FM": {
+      "OverTime": 1.0,
+      "MaritalStatus": 0.8,
+      "BusinessTravel": 0.7,
+      "EducationField": 0.5,
+      "EnvironmentSatisfaction": 0.3,
+      "YearsWithCurrManager": 0.3,
+      "NumCompaniesWorked": 0.2,
+      "YearsSinceLastPromotion": 0.2,
+      "TotalWorkingYears": 0.2,
+      "YearsAtCompany": 0.2,
+      "JobRole": 0.2,
+      "JobLevel": 0.1,
+      "JobSatisfaction": 0.1,
+      "JobInvolvement": 0.1,
+      "Gender": 0.1
+    }
+  },
+  "ebm_full_auc_train": 0.9317365966169442
+}
