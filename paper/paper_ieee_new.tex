@@ -1,0 +1,168 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage[T1]{fontenc}
+\usepackage[hidelinks]{hyperref}
+\graphicspath{{../figures/}}
+\newcommand{\feat}[1]{\textit{#1}}
+
+\begin{document}
+
+\title{Regularised Factorization Machines for Interpretable Employee Attrition Prediction on Small Tabular Data}
+
+\author{\IEEEauthorblockN{Rados\l{}aw D\k{a}bkowski}
+\IEEEauthorblockA{\textit{Warsaw University of Technology}\\
+Warsaw, Poland}
+\and
+\IEEEauthorblockN{Jakub Dobrosielski}
+\IEEEauthorblockA{\textit{Warsaw University of Technology}\\
+Warsaw, Poland}
+}
+
+\maketitle
+
+\begin{abstract}
+This work investigates how well a compact neural network can perform in line with a gradient boosted black box, and still be interpretable. We also assess which methods enable such a network to generalise effectively from limited information. We fit a second order Factorization Machine (a type of shallow neural network) to the IBM HR Analytics data (1{,}470 individuals, 16.1\% left). The network comprises an embedding layer which is passed to a pairwise pooling layer and a linear layer. Network parameters are optimised using Adam to minimise the log-loss. Weight decay, i.e.\ $\ell_2$-regularisation, is independently applied to the linear and embedding layers. Embeddings are restricted to a low dimensionality. Hyper-parameters are chosen via nested cross-validation. The FM is compared to $\ell_2$-regularised logistic regression, an Explainable Boosting Machine (EBM), and XGBoost analysed using SHAP. Comparisons are made via 3$\times$5-fold repeated stratified cross-validation. Significance is assessed by a corrected resampled $t$-test. Regularisation strongly affects the FM. Lightly regularised, it achieves ROC-AUC 0.803 but performs significantly less well than the EBM. However, the hyper-parameter-optimised FM obtains ROC-AUC 0.831, matching all baseline models (EBM 0.838, LR 0.833, XGBoost 0.824; no significant differences). The most highly regularised embedding is selected using the validation data. Consequently, the network captures only limited interaction information. All the interpretable models highlight similar key factors for leaving: working extra hours, frequent business travel, being single, poor job satisfaction, multiple previous employers and lack of stock options.
+\end{abstract}
+
+\begin{IEEEkeywords}
+neural networks, factorization machines, regularization, generalization, interpretability, employee attrition
+\end{IEEEkeywords}
+
+\section{Introduction}
+Businesses incur costs when employees resign. Alongside this, firms also suffer from loss of knowledge. Human resource analytics develops models to predict which staff are at high resignation risk. It is important to not only identify which individuals are at risk, but also to understand the underlying reason(s). This matters because the factors affecting retention (such as workload, salary and progression) operate on reasons, not numerical outputs. Ideally then, models used to inform human resource practice should be both interpretable and effective.
+
+Neural networks are highly adaptable. However, HR data sets are typically both small (a couple of thousand data points) and narrow (a small number of, often low-quality, features). Large neural networks are prone to overfitting and, in addition, are not amenable to scrutiny. Rudin~\cite{rudin2019} claims that, where the consequences of an incorrect model are significant, an interpretable model should be favoured if it is as effective as a black box.
+
+\textbf{Research objectives.} We investigate (i) if an interpretable, shallow neural network model, namely a Factorization Machine~\cite{rendle2010}, can achieve similar predictive performance to a black box boosted tree model for resignation prediction; (ii) which generalisation techniques the FM requires for a 1{,}470 point data set; and (iii) if the model's explanations align with those of alternative models. Our work includes:
+\begin{itemize}
+\item construction of a PyTorch neural network implementing an FM with separate weight decay for linear and embedding layers; use of a low-rank embedding; and a nested cross-validation approach to model selection. This was compared to three baseline models using repeated cross-validation and a corrected significance test;
+\item demonstration that it is the level of regularisation rather than the model type that controls the out-of-sample performance of an FM;
+\item a precise method for additively decomposing the FM logit into feature-level contributions. Global importance values were then compared between models.
+\end{itemize}
+
+\section{Related Work}
+Factorization Machines are a type of neural network. FMs were developed by Rendle~\cite{rendle2010}, and utilise a factorised inner product $\langle\mathbf v_i,\mathbf v_j\rangle$ to represent each pair-wise relationship. An FM is equivalent to a network with an embedding layer and a static bi-interaction pooling layer. Neural FMs~\cite{he2017} and DeepFM~\cite{guo2017} add multi-layer perceptrons on top of this. Typically, FMs are applied to large, and sparse, recommendation data. However, there has been relatively little research concerning their application to small tabular data.
+
+\textbf{Generalisation.} Weight decay constrains the magnitude of weights and so alleviates over-fitting~\cite{krogh1992}. Factorisation provides a further regularising mechanism by sharing parameters between pairs. In tree ensembles, bagging~\cite{breiman1996}, shrinkage and sub-sampling serve as regularisers in the same way.
+
+\textbf{Interpretable models.} Generalised additive models~\cite{hastie1990} represent the logit as a sum of feature-specific shape functions. The EBM~\cite{lou2012,lou2013,nori2019} employs bagged, cyclically boosted, small trees to fit these functions and also includes a limited number of pairwise interaction terms. SHAP~\cite{lundberg2017} is an approach for interpreting black boxes post hoc.
+
+\section{Data}
+This work uses the IBM HR Analytics Employee Attrition dataset (Kaggle). It is a simulated data set with 1{,}470 employees produced by IBM data scientists. Following removal of non-informative and non-varying variables, there are 30 explanatory variables (17 quantitative/ordinal and 13 nominal). The outcome variable (\feat{Attrition}) has 16.1\% positive instances (237 people left the company). Both FM and LR involve standardisation of quantitative variables and one-hot encoding of nominal variables within the training fold. This produces a total of 51 inputs. Table~\ref{tab:eda} highlights that basic aggregate information provides powerful insights.
+
+\begin{table}[htbp]\centering\footnotesize
+\caption{Observed attrition rate for selected groups}\label{tab:eda}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{lll}\toprule
+Feature & Groups ($n$) & Attrition\\\midrule
+OverTime & Yes (416) / No (1054) & 30.5 / 10.4\%\\
+BusinessTr. & Freq.\ (277) / Rare (1043) / None (150) & 24.9 / 15.0 / 8.0\%\\
+MaritalSt. & Single (470) / Married (673) / Div.\ (327) & 25.5 / 12.5 / 10.1\%\\
+JobRole & Sales Rep.\ (83) / Res.\ Dir.\ (80) & 39.8 / 2.5\%\\\bottomrule
+\end{tabular}\end{table}
+
+\section{Methods}
+\subsection{Factorization Machine network}
+Given input $\mathbf x\in\mathbb R^d$, the network outputs
+\begin{equation}
+\hat z(\mathbf x)=b+\mathbf w^\top\mathbf x+\tfrac12\textstyle\sum_{f=1}^{k}\Big[\big(\sum_i v_{if}x_i\big)^2-\sum_i v_{if}^2x_i^2\Big].
+\label{eq:fm}\end{equation}
+Here $p=\sigma(\hat z)$ is the sigmoid of $\hat z$. The bracket corresponds to the pairwise inner product terms $\sum_{i<j}\langle\mathbf v_i,\mathbf v_j\rangle x_ix_j$. Thus the network has $O(kd)$ complexity. Within the network, the embedding is a matrix $\mathbf V\in\mathbb R^{d\times k}$. The bracket represents bi-interaction pooling~\cite{he2017}, and $b$ and $\mathbf w$ provide a linear skip connection. We set the initial values of $\mathbf w$ to $\mathbf 0$ and draw each component of $\mathbf V$ from $\mathcal N(0,0.05^2)$. Full-batch Adam~\cite{kingma2015} with learning rate 0.02 is used to train the model for 200 epochs. The loss function is
+\begin{equation}
+\mathcal L=\mathrm{BCE}(\hat z,y)+\frac{10}{n}\big(\lambda_w\|\mathbf w\|_2^2+\lambda_V\|\mathbf V\|_F^2\big).
+\end{equation}
+
+\textbf{Generalisation.} (1)~Weight decay can be applied independently to the linear weights and the embedding ($\lambda_w$ and $\lambda_V$ respectively). This allows the model to retain main effects, whilst regularising interactions. (2)~The rank of $\mathbf V\mathbf V^\top$ is restricted by the embedding dimension $k$. (3)~Inner 3-fold cross-validated ROC-AUC is used within each outer cross-validation training fold to select hyper-parameters $k\in\{2,4,8\}$, $\lambda_w\in\{10^{-2},10^{-1},1\}$ and $\lambda_V\in\{1,10\}$ (total 18 options). Importantly, the test fold is never used for hyper-parameter selection. (4)~Repeated outer cross-validation provides a reliable and variance-aware assessment of generalisation performance.
+
+\textbf{Model interpretation.} By evenly distributing the effect of a pair of variables between them, precise column-wise attributions can be obtained:
+\begin{equation}
+a_i(\mathbf x)=w_ix_i+\tfrac12x_i\textstyle\sum_{j\neq i}\langle\mathbf v_i,\mathbf v_j\rangle x_j,\quad \hat z=b+\sum_ia_i(\mathbf x).
+\end{equation}
+A summation across the one-hot encoded columns of a nominal variable leads to an attribution for each original variable.
+
+\subsection{Baselines}
+\textbf{LR}: logistic regression with $\ell_2$ regularisation ($C=0.1$) using the same features as the FM. \textbf{EBM}: up to 10 two-way interactions, 8 outer bags (bagging~\cite{breiman1996}), using InterpretML~\cite{nori2019}. \textbf{XGBoost}: 300 depth-3 trees, learning rate 0.03, row and column subsampling 0.8. Trees are explained using TreeSHAP~\cite{lundberg2017}. Hyper-parameters for EBM and XGBoost were pre-specified.
+
+\subsection{Evaluation}
+We perform 3$\times$5-fold repeated stratified cross-validation (15 folds, seed 42). All models share the same train/test divisions. Evaluation metrics include ROC-AUC, PR-AUC, balanced accuracy and F1 for the top 16.1\% of scores (prevalence) and precision and recall for the top 20\%. To compare AUCs, we apply the Nadeau--Bengio corrected resampled $t$-test~\cite{nadeau2003}, which takes into account shared training data. For interpretation, we re-train all models on the whole dataset and derive a feature-wise normalised importance (mean absolute contribution). Rankings are then compared using Spearman's $\rho$. Code, results and graphics can be found in the project GitHub repository.
+
+\section{Results}
+\subsection{Predictive performance}
+\begin{figure*}[t]\centering
+\includegraphics[width=.85\textwidth]{ebm_shapes.pdf}
+\caption{EBM shape functions (log-odds contribution; bands show bag-based uncertainty) for the eight most important features.}\label{fig:shapes}
+\end{figure*}
+
+CV results are shown in Table~\ref{tab:perf}. The AUC values for the four models are all within 0.014 of one another, which is much less than the typical inter-fold standard deviation of around 0.03. Corrected significance analysis (Table~\ref{tab:sig}) also shows there is no significant difference between models. The largest difference, between EBM and XGBoost, is not significant ($p=0.096$). Highlighting the top 20\% of staff identifies 63--65\% of people who leave, compared to 20\% identified at random using the same method.
+
+\begin{table}[htbp]\centering\footnotesize
+\caption{Repeated 5-fold CV results (mean $\pm$ s.d., 15 folds)}\label{tab:perf}
+\setlength{\tabcolsep}{2.2pt}
+\begin{tabular}{lcccccc}\toprule
+Model & ROC-AUC & PR-AUC & Bal.acc. & F1 & P@20\% & R@20\%\\\midrule
+LR  & .833{\tiny$\pm$.032} & \textbf{.634}{\tiny$\pm$.060} & .742{\tiny$\pm$.035} & .567{\tiny$\pm$.059} & .504{\tiny$\pm$.046} & .627{\tiny$\pm$.057}\\
+EBM & \textbf{.838}{\tiny$\pm$.032} & .631{\tiny$\pm$.057} & \textbf{.756}{\tiny$\pm$.030} & \textbf{.591}{\tiny$\pm$.050} & \textbf{.521}{\tiny$\pm$.042} & \textbf{.649}{\tiny$\pm$.054}\\
+FM  & .831{\tiny$\pm$.033} & .629{\tiny$\pm$.058} & .743{\tiny$\pm$.035} & .568{\tiny$\pm$.059} & .504{\tiny$\pm$.041} & .627{\tiny$\pm$.051}\\
+XGB & .824{\tiny$\pm$.033} & .608{\tiny$\pm$.066} & .736{\tiny$\pm$.031} & .557{\tiny$\pm$.052} & .497{\tiny$\pm$.038} & .619{\tiny$\pm$.049}\\\bottomrule
+\end{tabular}\end{table}
+
+\begin{table}[htbp]\centering\footnotesize
+\caption{Corrected resampled $t$-test on ROC-AUC}\label{tab:sig}
+\begin{tabular}{lccc}\toprule
+A vs.\ B & $\Delta$AUC (A$-$B) & $t$ & $p$\\\midrule
+FM vs.\ XGBoost & $+0.007$ & $0.59$ & 0.564\\
+FM vs.\ LR & $-0.002$ & $-0.72$ & 0.483\\
+EBM vs.\ FM & $+0.007$ & $0.76$ & 0.459\\
+EBM vs.\ LR & $+0.005$ & $0.60$ & 0.555\\
+EBM vs.\ XGBoost & $+0.014$ & $1.79$ & 0.096\\
+LR vs.\ XGBoost & $+0.008$ & $0.80$ & 0.437\\\bottomrule
+\end{tabular}\end{table}
+
+\subsection{Effect of regularisation on the FM}
+Regularisation was important. An initial FM model with a reduced range of low penalties produced an AUC of just 0.803, which was significantly poorer than that of EBM ($p=0.028$). Increasing the penalties helped to reduce this difference (0.831). For the full data, nested selection identifies $k=2$, a moderate linear penalty ($\lambda_w=0.1$) and maximum embedding penalty ($\lambda_V=10$). This suggests a near-additive model. Indeed, the largest interaction effect learnt (0.008 log-odds) is an order of magnitude smaller than the main effects. Further, all top FM interactions involve age and tenure related variables. As such, the interactions largely reflect collinearity and not behavioural interaction. This is also apparent in the tree models. Here, although EBM training AUC is high (0.93), the CV AUC is lower (0.84). Further, the most important EBM interactions relate to noisy rate variables. Given 237 positive examples, much of the model's capacity beyond additivity relates to modelling noise.
+
+\subsection{Drivers of attrition}
+Across all models, \feat{OverTime} is most important (11--14\% of total importance, Fig.~\ref{fig:imp}). The EBM shape functions (Fig.~\ref{fig:shapes}) are clear and predominantly monotone. \feat{OverTime} contributes $+1.2$ log-odds (compared to $-0.5$ for none); travelling frequently $+0.7$ ($-0.8$ for non-travellers), 5+ previous employers $+0.6$ to $+0.8$, being single $+0.4$ and lack of stock options $+0.3$. The risk decreases with age up to the early 30s. Good environmental satisfaction is also a protective factor. Sales Representatives are amongst the most risky roles. Conversely, Research Directors and Managers are some of the least risky.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=\linewidth]{importance.pdf}
+\caption{Normalised global importance of the twelve most important EBM features, with the values for the FM, LR and XGBoost-SHAP.}\label{fig:imp}
+\end{figure}
+
+\subsection{Agreement of explanations}
+There are two clusters of importance. Both the tree based models (EBM and XGBoost-SHAP) have high consensus (Spearman's $\rho=0.87$), with 9 of the 10 most important variables in common. Likewise, there is good consensus between the linear-in-input models (FM and LR; $\rho=0.82$). Consensus is less strong between these clusters (FM and SHAP, $\rho=0.43$; FM and EBM, $\rho=0.71$). This demonstrates that the regularised FM neural network can be treated as a linear model with a minor low-rank adjustment. Over 10 bootstrapped re-fits, \feat{OverTime} is always in the top 5 most important variables for the FM model. \feat{MaritalStatus} is in the top 5 in 80\% and \feat{BusinessTravel} in 70\%. However, variables outside the top 3 differ across re-fits.
+
+\section{Conclusion}
+With a shallow Factorization Machine, separate weight decay and low embedding size, along with a nested approach to model selection, a model can achieve as good a result as XGBoost (AUC 0.831 vs.\ 0.824). It can also achieve similar results to interpretable models. Further, the log-odds can be broken down into individual feature contributions. Conclusions can be drawn from the responses to the research questions as follows.
+
+(i) The regularised Factorization Machine can achieve a similar level of model performance to the boosted tree model. Differences between models are not statistically significant. Interpretable models can be as accurate as XGBoost. In addition, basic logistic regression is also a suitable baseline model. This holds for a relatively simple and mostly additive problem and may not always be the case.
+
+(ii) The Factorization Machine can only be as good as the other models when heavily regularised. Without enough regularisation, it overfits and the AUC is reduced by around 0.03. Compared to the interaction structure, both weight decay and low rank were more important in determining model performance. For the current data size, tuning the regularisation parameters is more important than choosing the model type. Although deeper Factorization Machine models (such as NFM or DeepFM~\cite{he2017,guo2017}) can be employed to increase model capacity, without additional regularisation techniques (for example, dropout or early stopping) these are unlikely to function well.
+
+(iii) The Factorization Machine produces explanations that are very similar to those of logistic regression and less so to those of the tree models. All models emphasised that overtime was the most important variable in predicting staff turnover. Other important variables include business travel, marital status, staff satisfaction, job-hopping and stock options. As these are association models, these variables should be treated as hypotheses to guide decision making. Overtime can signal understaffing and stock options can be given to staff believed to wish to continue working for the company. Age and marital status are also important and so including these in staff retention models could induce bias. Additive models emphasise these associations. Nevertheless, a thorough examination of fairness should still be conducted before applying models in practice.
+
+There are several limitations to these conclusions. Firstly, the data is small, cross-sectional and simulated. Neither EBM nor XGBoost was tuned. Furthermore, the ideal $\lambda_V$ value lies at the edge of the tested parameter space. Probability calibration was not analysed. Given the 15 inter-linked folds, there is reduced statistical power and so failure to find a statistically significant difference between models does not definitively show that they are equivalent. Further analysis of more complex Factorization Machines with increased regularisation will be explored in future work.
+
+\begin{thebibliography}{00}\footnotesize
+\bibitem{rudin2019} C.~Rudin, ``Stop explaining black box machine learning models for high stakes decisions and use interpretable models instead,'' \emph{Nature Mach.\ Intell.}, vol.~1, pp.~206--215, 2019.
+\bibitem{rendle2010} S.~Rendle, ``Factorization machines,'' in \emph{Proc.\ IEEE ICDM}, 2010, pp.~995--1000.
+\bibitem{he2017} X.~He and T.-S.~Chua, ``Neural factorization machines for sparse predictive analytics,'' in \emph{Proc.\ ACM SIGIR}, 2017, pp.~355--364.
+\bibitem{guo2017} H.~Guo, R.~Tang, Y.~Ye, Z.~Li, and X.~He, ``DeepFM: A factorization-machine based neural network for CTR prediction,'' in \emph{Proc.\ IJCAI}, 2017, pp.~1725--1731.
+\bibitem{krogh1992} A.~Krogh and J.~A.~Hertz, ``A simple weight decay can improve generalization,'' in \emph{Adv.\ Neural Inf.\ Process.\ Syst.}, vol.~4, 1992, pp.~950--957.
+\bibitem{breiman1996} L.~Breiman, ``Bagging predictors,'' \emph{Mach.\ Learn.}, vol.~24, no.~2, pp.~123--140, 1996.
+\bibitem{hastie1990} T.~Hastie and R.~Tibshirani, \emph{Generalized Additive Models}. London, U.K.: Chapman \& Hall, 1990.
+\bibitem{lou2012} Y.~Lou, R.~Caruana, and J.~Gehrke, ``Intelligible models for classification and regression,'' in \emph{Proc.\ ACM KDD}, 2012, pp.~150--158.
+\bibitem{lou2013} Y.~Lou, R.~Caruana, J.~Gehrke, and G.~Hooker, ``Accurate intelligible models with pairwise interactions,'' in \emph{Proc.\ ACM KDD}, 2013, pp.~623--631.
+\bibitem{nori2019} H.~Nori, S.~Jenkins, P.~Koch, and R.~Caruana, ``InterpretML: A unified framework for machine learning interpretability,'' arXiv:1909.09223, 2019.
+\bibitem{lundberg2017} S.~M.~Lundberg and S.-I.~Lee, ``A unified approach to interpreting model predictions,'' in \emph{Adv.\ Neural Inf.\ Process.\ Syst.}, 2017, pp.~4765--4774.
+\bibitem{kingma2015} D.~P.~Kingma and J.~Ba, ``Adam: A method for stochastic optimization,'' in \emph{Proc.\ ICLR}, 2015.
+\bibitem{nadeau2003} C.~Nadeau and Y.~Bengio, ``Inference for the generalization error,'' \emph{Mach.\ Learn.}, vol.~52, no.~3, pp.~239--281, 2003.
+\end{thebibliography}
+
+\end{document}
